@@ -12,6 +12,18 @@ jobs:
       - name: Get the code
         uses: actions/checkout@v4
 
+      - name: Find the Flutter project folder
+        id: find
+        run: |
+          file=$(find . -name pubspec.yaml -not -path '*/.*' | head -n 1)
+          if [ -z "$file" ]; then
+            echo "No pubspec.yaml found anywhere in this repo. Upload your Flutter project first."
+            exit 1
+          fi
+          dir=$(dirname "$file")
+          echo "Flutter project folder: $dir"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -25,13 +37,15 @@ jobs:
           cache: true
 
       - name: Get packages
+        working-directory: ${{ steps.find.outputs.dir }}
         run: flutter pub get
 
       - name: Build debug APK
+        working-directory: ${{ steps.find.outputs.dir }}
         run: flutter build apk --debug
 
       - name: Save the APK
         uses: actions/upload-artifact@v4
         with:
           name: app-debug
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          path: ${{ steps.find.outputs.dir }}/build/app/outputs/flutter-apk/app-debug.apk
