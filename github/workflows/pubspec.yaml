@@ -1,0 +1,59 @@
+name: Build debug APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Find the Flutter project folder
+        id: find
+        run: |
+          file=$(find . -name pubspec.yaml -not -path '*/.*' | head -n 1)
+          if [ -z "$file" ]; then
+            echo "No pubspec.yaml found anywhere in this repo. Upload pubspec.yaml and the lib folder first."
+            exit 1
+          fi
+          dir=$(dirname "$file")
+          echo "Flutter project folder: $dir"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Add Android files if missing
+        working-directory: ${{ steps.find.outputs.dir }}
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --project-name eco_craft --org com.ecocraft "$RUNNER_TEMP/gen"
+            cp -r "$RUNNER_TEMP/gen/android" ./android
+          fi
+
+      - name: Get packages
+        working-directory: ${{ steps.find.outputs.dir }}
+        run: flutter pub get
+
+      - name: Build debug APK
+        working-directory: ${{ steps.find.outputs.dir }}
+        run: flutter build apk --debug
+
+      - name: Save the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: ${{ steps.find.outputs.dir }}/build/app/outputs/flutter-apk/app-debug.apk
