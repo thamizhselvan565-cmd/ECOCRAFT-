@@ -17,7 +17,7 @@ jobs:
         run: |
           file=$(find . -name pubspec.yaml -not -path '*/.*' | head -n 1)
           if [ -z "$file" ]; then
-            echo "No pubspec.yaml found anywhere in this repo. Upload your Flutter project first."
+            echo "No pubspec.yaml found anywhere in this repo. Upload pubspec.yaml and the lib folder first."
             exit 1
           fi
           dir=$(dirname "$file")
@@ -35,6 +35,14 @@ jobs:
         with:
           channel: stable
           cache: true
+
+      - name: Add Android files if missing
+        working-directory: ${{ steps.find.outputs.dir }}
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --project-name eco_craft --org com.ecocraft "$RUNNER_TEMP/gen"
+            cp -r "$RUNNER_TEMP/gen/android" ./android
+          fi
 
       - name: Get packages
         working-directory: ${{ steps.find.outputs.dir }}
